@@ -76,8 +76,12 @@ class PassTextureNode extends TextureNode {
 
 	setup( builder ) {
 
-		const properties = builder.getNodeProperties( this );
-		properties.passNode = this.passNode;
+		if ( builder.context.passNodeSetup !== false ) {
+
+			const properties = builder.getNodeProperties( this );
+			properties.passNode = this.passNode;
+
+		}
 
 		return super.setup( builder );
 
@@ -353,7 +357,9 @@ class PassNode extends Node {
 		this.autoClearStencil = options.autoClearStencil !== undefined ? options.autoClearStencil : true;
 
 		/**
-		 * An optional global context for the pass.
+		 * An optional global context for the pass. When changed after the first render,
+		 * set `pass.needsUpdate = true` (and `renderPipeline.needsUpdate = true` if the
+		 * new context introduces another pass).
 		 *
 		 * @type {ContextNode|null}
 		 */
@@ -1027,11 +1033,21 @@ class PassNode extends Node {
 
 		if ( cache === null || cache.version !== this.version || cache.rendererContextNode !== rendererContextNode || cache.rendererVersion !== rendererContextNode.version ) {
 
+			const passContext = {};
+			const flowContextData = this.contextNode.getFlowContextData();
+
+			for ( const name in flowContextData ) {
+
+				const value = flowContextData[ name ];
+				passContext[ name ] = ( value && value.isNode === true ) ? context( value, { passNodeSetup: false } ) : value;
+
+			}
+
 			this._contextNodeCache = {
 				version: this.version,
 				rendererContextNode,
 				rendererVersion: rendererContextNode.version,
-				context: context( mergeContext( rendererContextNode.getFlowContextData(), this.contextNode.getFlowContextData() ) )
+				context: context( mergeContext( rendererContextNode.getFlowContextData(), passContext ) )
 			};
 
 		}
